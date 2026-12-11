@@ -10,7 +10,8 @@ Signal chain (mono treatment: both channels get identical processing and
 share one Wear process):
 input → fixed tone (resonant HP 22 Hz + low shelf, 10 kHz peak, one-pole
 17.3 kHz) → Tone filters → Drive pre-gain → atan → Drive post-gain → Wear
-low-pass (cutoff moved by a clocked random process) → Level.
+(dry blended with a one-pole low-pass whose cutoff is moved by a clocked
+random process) → Level.
 
 ## Files
 - `src/Tape90.cpp`: all the DSP and the plugin definition.
@@ -62,9 +63,8 @@ python3 tools/build.py path/to/tape90 --target desktop --zig ...    # macOS VST2
   `process()`. The host processes **in place** (inputs and outputs share
   memory): read a frame's inputs before writing its outputs. Handle any
   block size up to the announced maximum.
-- **Design constants** (fixed tone, Tone filters at 50/100, Drive gains at
-  0/50/100, Wear process at 50/100) set the plugin's character. If you change
-  one, say so and why.
+- **Design constants** (fixed tone, `kToneDef`, `kPreDb`/`kPostDb`,
+  `kWearDef`) set the plugin's character. If you change one, say so and why.
 - **Version:** bump both `plugin.json` `"version"` and `info.version`
   (1.1.0 = 1100) together.
 - **Public repo hygiene:** no other manufacturers' product names,
@@ -93,6 +93,11 @@ the SDK's network tools (`mpc_remote.py`, `mpc_firmware.py`) for the MPC
 Sample; it installs through the card only.
 
 ## How the knobs map
-- Tone, Drive and Wear have design points at 0, 50 and 100.
-  In between, frequencies are interpolated in log and gains in dB
-  (`updateTone()`, `driveGains()`, `updateWear()`).
+- Tone has design points at 0, 25, 50, 75 and 100 (`kToneDef`, `updateTone()`):
+  the two-pole high-pass frequency and Q are interpolated linearly, other
+  frequencies in log, gains in dB.
+- Drive has design points at 0, 25, 50, 75 and 100 (`driveGains()`), gains
+  in dB, linearly.
+- Wear has design points at 1.67, 5, 8.33, 16.7, 25, 50, 75 and 100
+  (`kWearDef`, `updateWear()`): the blend, the ceiling (log) and the dip
+  process. Below the first point the blend fades to 0.

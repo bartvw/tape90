@@ -9,8 +9,8 @@
 //         -> Tone (resonant high-pass rising with the knob; above 50 a
 //            steep high cut)
 //         -> Drive: pre-gain -> atan saturator -> post-gain
-//         -> Wear: one-pole low-pass whose cutoff drops in random, clocked
-//            "dropouts" below a ceiling
+//         -> Wear: the signal blended with a one-pole low-pass of itself
+//            whose cutoff drops in random, clocked dips below a ceiling
 //         -> level
 //
 // Parameter 0 is "Level" on purpose: the MPC nudges parameter 0 when it
@@ -50,27 +50,45 @@ constexpr double kBumpShelfHz = 25.421, kBumpShelfDb = 2.8462, kBumpShelfS = 1.6
 constexpr double kPeakHz = 9987.2, kPeakDb = 3.7056, kPeakQ = 0.7283;
 constexpr double kTopLpHz = 17301.8;
 
-// Tone, defined at 0 (no filter), 50 and 100.
-constexpr double kT50HpHz = 181.05, kT50HpQ = 1.4034, kT50Hp1Hz = 25.12, kT50GainDb = 0.082;
-constexpr double kT100HpHz = 343.15, kT100HpQ = 1.378, kT100Hp1Hz = 24.81, kT100GainDb = 0.239;
-constexpr double kT100CutHz = 4771.9, kT100CutDb = -32.10, kT100CutS = 1.281;
-constexpr double kT100PkHz = 10372.7, kT100PkDb = 3.627, kT100PkQ = 1.056;
-// Below 50 the high-pass starts from these (effectively off at Tone 0).
+// Tone, defined at 0 (no filter), 25, 50, 75 and 100: a two-pole high-pass
+// (frequency and Q), a one-pole high-pass, a high shelf, a peak and a gain.
+// The shelf and peak are 0 dB (no effect) up to 50 and fade in above it.
+struct ToneDef
+{
+    double hpHz, hpQ, hp1Hz, cutHz, cutDb, cutS, pkHz, pkDb, pkQ, gainDb;
+};
+constexpr ToneDef kToneDef[4] = {   // Tone 25, 50, 75, 100
+    { 99.57, 1.403,  25.78, 8153.9,   0.000, 1.390,  5972.5, 0.000, 1.024, 0.045},
+    {181.05, 1.4034, 25.12, 8153.9,   0.000, 1.390,  5972.5, 0.000, 1.024, 0.082},
+    {262.35, 1.393,  25.01, 8153.9, -11.582, 1.390,  5972.5, 2.166, 1.024, 0.149},
+    {343.15, 1.378,  24.81, 4771.9, -32.100, 1.281, 10372.7, 3.627, 1.056, 0.239},
+};
+// Below 25 the high-pass starts from these (effectively off at Tone 0).
 constexpr double kT0HpHz = 10.0, kT0HpQ = 0.7071, kT0Hp1Hz = 5.0;
 
-// Drive: atan saturator, pre/post gains (dB) at Drive 0 / 50 / 100.
-constexpr float kPreDb[3]  = {-0.080f, 8.560f, 18.140f};
-constexpr float kPostDb[3] = {2.247f, -4.071f, -9.179f};
+// Drive: atan saturator, pre/post gains (dB) at Drive 0 / 25 / 50 / 75 / 100.
+constexpr float kPreDb[5]  = {0.080f, 4.140f, 8.680f, 13.440f, 18.200f};
+constexpr float kPostDb[5] = {2.086f, -1.237f, -4.212f, -6.820f, -9.281f};
 
-// Wear: clocked two-state dropout process on the low-pass's log-cutoff,
-// defined at 50 and 100.
+// Wear: the signal blended with a one-pole low-pass of itself,
+// (1 - mix) * dry + mix * low-pass. The low-pass's log-cutoff sits at a
+// ceiling and drops in random dips, from a clocked two-state process. The
+// knob sets the blend and how often and how long the cutoff dips.
 struct WearParams
 {
-    double ceilingHz, tickMs, pStayDull, pStayClear, depthLo, depthHi, tauMs;
+    double wear, mix, ceilingHz, tickMs, pStayDull, pStayClear, depthLo, depthHi, tauMs;
 };
-constexpr WearParams kWear50 = {5829.0, 25.0, 0.75, 0.70, 2.0, 2.45, 10.0};
-constexpr WearParams kWear100 = {5379.0, 12.5, 0.60, 0.50, 2.0, 2.45, 15.0};
-constexpr double kWear0CeilingHz = 20000.0;   // below 50 the ceiling rises towards this
+constexpr int kNumWear = 8;
+constexpr WearParams kWearDef[kNumWear] = {
+    {  1.6667, 0.09, 5749.0, 25.0, 0.815, 0.9933, 2.0, 2.45, 15.0},
+    {  5.0,    0.20, 5805.0, 25.0, 0.839, 0.9844, 2.0, 2.45, 15.0},
+    {  8.3333, 0.30, 5853.0, 25.0, 0.832, 0.9814, 2.0, 2.45, 15.0},
+    { 16.6667, 0.50, 5801.0, 25.0, 0.803, 0.9703, 2.0, 2.45, 15.0},
+    { 25.0,    0.63, 5805.0, 25.0, 0.825, 0.9366, 2.0, 2.45, 15.0},
+    { 50.0,    0.86, 5761.0, 75.0, 0.450, 0.5000, 2.0, 2.45, 10.0},
+    { 75.0,    0.94, 5781.0, 50.0, 0.600, 0.3500, 2.0, 2.45, 20.0},
+    {100.0,    0.97, 5386.0, 25.0, 0.450, 0.2000, 2.0, 2.45, 15.0},
+};
 
 constexpr int kCtrlBlock = 16;   // samples between Wear cutoff / Tone coefficient updates
 
@@ -203,6 +221,7 @@ public:
         wear_s_ = get(kWear);
         wearFor_ = -1.0f;
         updateWear(wear_s_);
+        wearMix_ = wearMixT_;
         drive_s_ = get(kDrive);
         driveGains(drive_s_, pre_, post_);
         // Wear process: start clear, at the ceiling.
@@ -251,6 +270,7 @@ public:
             if (++ctrlCount_ == kCtrlBlock) ctrlCount_ = 0;
 
             level_ += smooth_ * (levelT - level_);
+            wearMix_ += smooth_ * (wearMixT_ - wearMix_);
             pre_   += smooth_ * (preT - pre_);
             post_  += smooth_ * (postT - post_);
 
@@ -291,7 +311,7 @@ public:
                     const float v = (y - wearZ_[ch]) * wearG_;
                     const float lp = v + wearZ_[ch];
                     wearZ_[ch] = lp + v;
-                    y = lp;
+                    y += wearMix_ * (lp - y);   // blend: (1 - mix) * dry + mix * low-pass
                 }
                 const float o = y * level_;
                 ctx.outputs[ch][i] = o;
@@ -345,7 +365,7 @@ private:
         info.name         = "Tape 90";
         info.vendor       = "uniqid";      // must match plugin.json "manufacturer"
         info.uniqueId     = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version      = 1000;
+        info.version      = 1100;
         info.isInstrument = false;
         info.numInputs    = 2;
         info.numOutputs   = 2;
@@ -364,39 +384,44 @@ private:
 
     static void driveGains(float drive, float& pre, float& post)
     {
-        const int   lo = drive <= 50.0f ? 0 : 1;
-        const float t  = (drive - 50.0f * (float)lo) / 50.0f;
+        const float d  = mpc::clamp(drive, 0.0f, 100.0f);
+        const int   lo = std::min(3, (int)(d / 25.0f));
+        const float t  = (d - 25.0f * (float)lo) / 25.0f;
         pre  = dbToGain(kPreDb[lo] + (kPreDb[lo + 1] - kPreDb[lo]) * t);
         post = dbToGain(kPostDb[lo] + (kPostDb[lo + 1] - kPostDb[lo]) * t);
     }
 
-    // Tone filters for a knob value. Defined at 0 (none), 50 and 100; in
-    // between, frequencies are interpolated in log and gains linearly.
+    // Tone filters for a knob value. Defined at 0 (none), 25, 50, 75 and
+    // 100. In between: the two-pole high-pass's frequency and Q linearly
+    // (its frequency is linear in the knob), the other frequencies in log,
+    // gains in dB linearly.
     void updateTone(float tone)
     {
         toneFor_ = tone;
         Biquad b[5];
         int    nst = 0;
-        if (tone > 0.0f)
+        if (tone > 0.0f && tone < 25.0f)
         {
-            if (tone <= 50.0f)
-            {
-                const double t = tone / 50.0;
-                b[0].highPass2(rate_, loglerp(kT0HpHz, kT50HpHz, t), lerp(kT0HpQ, kT50HpQ, t));
-                b[1].highPass1(rate_, loglerp(kT0Hp1Hz, kT50Hp1Hz, t));
-                b[2].gain(lerp(0.0, kT50GainDb, t));
-                nst = 3;
-            }
-            else
-            {
-                const double t = (tone - 50.0) / 50.0;
-                b[0].highPass2(rate_, loglerp(kT50HpHz, kT100HpHz, t), lerp(kT50HpQ, kT100HpQ, t));
-                b[1].highPass1(rate_, loglerp(kT50Hp1Hz, kT100Hp1Hz, t));
-                b[2].gain(lerp(kT50GainDb, kT100GainDb, t));
-                b[3].shelf(rate_, kT100CutHz, lerp(0.0, kT100CutDb, t), kT100CutS, true);
-                b[4].peak(rate_, kT100PkHz, lerp(0.0, kT100PkDb, t), kT100PkQ);
-                nst = 5;
-            }
+            const double t = tone / 25.0;
+            const ToneDef& e = kToneDef[0];
+            b[0].highPass2(rate_, lerp(kT0HpHz, e.hpHz, t), lerp(kT0HpQ, e.hpQ, t));
+            b[1].highPass1(rate_, loglerp(kT0Hp1Hz, e.hp1Hz, t));
+            b[2].gain(lerp(0.0, e.gainDb, t));
+            nst = 3;
+        }
+        else if (tone >= 25.0f)
+        {
+            const double v = std::fmin(tone, 100.0f);
+            const int    lo = std::min(2, (int)((v - 25.0) / 25.0));
+            const double t = (v - 25.0 - 25.0 * lo) / 25.0;
+            const ToneDef& a = kToneDef[lo];
+            const ToneDef& e = kToneDef[lo + 1];
+            b[0].highPass2(rate_, lerp(a.hpHz, e.hpHz, t), lerp(a.hpQ, e.hpQ, t));
+            b[1].highPass1(rate_, loglerp(a.hp1Hz, e.hp1Hz, t));
+            b[2].gain(lerp(a.gainDb, e.gainDb, t));
+            b[3].shelf(rate_, loglerp(a.cutHz, e.cutHz, t), lerp(a.cutDb, e.cutDb, t), lerp(a.cutS, e.cutS, t), true);
+            b[4].peak(rate_, loglerp(a.pkHz, e.pkHz, t), lerp(a.pkDb, e.pkDb, t), lerp(a.pkQ, e.pkQ, t));
+            nst = 5;
         }
         // Keep each channel's filter state; only the coefficients change.
         for (int ch = 0; ch < kMaxChannels; ++ch)
@@ -412,34 +437,38 @@ private:
         toneStages_ = nst;
     }
 
-    // Wear process parameters for a knob value. Defined at 50 and 100;
-    // below 50 the ceiling rises (log) towards 20 kHz and the depth
-    // shrinks, reaching no filter at 0.
+    // Wear parameters for a knob value. Defined at the points in kWearDef;
+    // in between, the ceiling is interpolated in log and everything else
+    // linearly. Below the first point the blend fades out, reaching no
+    // effect at 0.
     void updateWear(float wear)
     {
         wearFor_ = wear;
         if (wear > 0.0f && !wearOn_) wearInit_ = true;
         wearOn_ = wear > 0.0f;
-        WearParams p = kWear50;
-        if (wear <= 50.0f)
-        {
-            const double t = wear / 50.0;
-            p.ceilingHz = loglerp(kWear0CeilingHz, kWear50.ceilingHz, t);
-            p.depthLo = kWear50.depthLo * t;
-            p.depthHi = kWear50.depthHi * t;
-        }
+        WearParams p = kWearDef[0];
+        const double w = std::fmin(wear, 100.0f);
+        if (w < kWearDef[0].wear)
+            p.mix = kWearDef[0].mix * std::fmax(0.0, w) / kWearDef[0].wear;
         else
         {
-            const double t = (wear - 50.0) / 50.0;
-            p.ceilingHz  = loglerp(kWear50.ceilingHz, kWear100.ceilingHz, t);
-            p.tickMs     = lerp(kWear50.tickMs, kWear100.tickMs, t);
-            p.pStayDull  = lerp(kWear50.pStayDull, kWear100.pStayDull, t);
-            p.pStayClear = lerp(kWear50.pStayClear, kWear100.pStayClear, t);
-            p.depthLo    = lerp(kWear50.depthLo, kWear100.depthLo, t);
-            p.depthHi    = lerp(kWear50.depthHi, kWear100.depthHi, t);
-            p.tauMs      = lerp(kWear50.tauMs, kWear100.tauMs, t);
+            int lo = 0;
+            while (lo < kNumWear - 2 && w > kWearDef[lo + 1].wear) ++lo;
+            const WearParams& a = kWearDef[lo];
+            const WearParams& b = kWearDef[lo + 1];
+            const double t = std::fmin(1.0, (w - a.wear) / (b.wear - a.wear));
+            p.wear       = w;
+            p.mix        = lerp(a.mix, b.mix, t);
+            p.ceilingHz  = loglerp(a.ceilingHz, b.ceilingHz, t);
+            p.tickMs     = lerp(a.tickMs, b.tickMs, t);
+            p.pStayDull  = lerp(a.pStayDull, b.pStayDull, t);
+            p.pStayClear = lerp(a.pStayClear, b.pStayClear, t);
+            p.depthLo    = lerp(a.depthLo, b.depthLo, t);
+            p.depthHi    = lerp(a.depthHi, b.depthHi, t);
+            p.tauMs      = lerp(a.tauMs, b.tauMs, t);
         }
         wearPar_ = p;
+        wearMixT_ = wearOn_ ? (float)p.mix : 0.0f;
         logCeiling_ = std::log2(p.ceilingHz);
         tickLen_ = p.tickMs * 1e-3 * rate_;
         wearA_ = (float)std::exp(-1.0 / (p.tauMs * 1e-3 * rate_));
@@ -492,7 +521,8 @@ private:
     float  tone_s_ = 0, toneFor_ = -1, wear_s_ = 0, wearFor_ = -1, drive_s_ = 0;
     float  pre_ = 1, post_ = 1;
 
-    WearParams wearPar_ = kWear50;
+    WearParams wearPar_ = kWearDef[5];
+    float  wearMix_ = 0, wearMixT_ = 0;
     bool   wearOn_ = false, wearInit_ = false;
     double logCeiling_ = 12.5, tickLen_ = 1200, tickAcc_ = 0;
     int    wearState_ = 0;

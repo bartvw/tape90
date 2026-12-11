@@ -50,18 +50,20 @@ Both channels get the same processing.
 1. **Fixed tone:** a resonant high-pass at 22 Hz with a low shelf (a
    "head bump"), a broad +3.7 dB peak at 10 kHz and a gentle roll-off at
    the very top.
-2. **Tone:** a resonant two-pole high-pass whose corner rises with the
-   knob (181 Hz, Q 1.4 at 50; 343 Hz at 100). Above 50 a steep high-shelf
-   cut (down to -32 dB from 4.8 kHz at 100) fades in.
+2. **Tone:** a resonant two-pole high-pass whose corner rises steadily
+   with the knob (about 100 Hz at 25, 181 Hz at 50, 262 Hz at 75 and
+   343 Hz at 100, Q 1.4). Above 50 a high-shelf cut fades in (-12 dB from
+   8 kHz at 75, down to -32 dB from 4.8 kHz at 100), with a small peak.
 3. **Drive:** a gain into an arctangent saturator and a gain after it.
    The knob raises the first (0 to +18 dB) and lowers the second, so the
    distortion grows much faster than the level. No oversampling: the
    aliasing of a plain saturator is part of the sound.
-4. **Wear:** a one-pole low-pass after the saturator. Its cutoff sits at
-   a ceiling (about 5.8 kHz at Wear 50) and, on a clock of a few tens of
-   milliseconds, randomly drops two octaves or so and glides back: a
-   two-state random process whose rate, ceiling and timing change with
-   the knob.
+4. **Wear:** after the saturator, the signal is blended with a one-pole
+   low-pass of itself. The low-pass sits at about 5.8 kHz and, on a clock
+   of a few tens of milliseconds, randomly dips about two octaves and
+   glides back. The knob sets the blend (about 9% at the first steps, half
+   at Wear 17, 86% at 50, nearly all at 100) and how often and how long
+   the cutoff dips: rarely at low settings, most of the time near 100.
 
 ## Disclaimer
 This is an independent project. It is not affiliated with, endorsed by or
