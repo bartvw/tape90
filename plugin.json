@@ -1,0 +1,46 @@
+{
+  "name": "Tape 90",
+  "manufacturer": "uniqid",
+  "version": "1.0.0",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "XwHj",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "Tape 90",
+  "knobs": [
+    {
+      "parameter": 1,
+      "label": "Tone"
+    },
+    {
+      "parameter": 2,
+      "label": "Wear"
+    },
+    {
+      "parameter": 3,
+      "label": "Drive"
+    }
+  ],
+  "shiftKnobs": [
+    {
+      "parameter": 0,
+      "label": "Level"
+    },
+    {
+      "parameter": 4,
+      "label": "Peak"
+    },
+    {
+      "parameter": 5,
+      "label": "Sat"
+    }
+  ],
+  "file32": "VST/tape-90-arm32.so",
+  "file64": "VST/tape-90-arm64.so",
+  "description": "Tape 90: cassette effect with tone shaping, tape saturation and the dull, wandering top end of a worn tape.",
+  "author": "uniqid",
+  "url": "",
+  "license": "MIT"
+}
